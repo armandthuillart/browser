@@ -71,7 +71,10 @@ final class Tab: Identifiable {
         if showsHome { showsHome = false } else if let item = history.forwardList.first { page.load(item) }
     }
 
-    func reload() { _ = page.reload() }
+    var isLoading: Bool { !showsHome && page.isLoading }
+
+    // Pendant un chargement, le bouton arrête la page au lieu de la recharger, comme Safari.
+    func reloadOrStop() { if isLoading { page.stopLoading() } else { _ = page.reload() } }
 
     func search() {
         let text = query.trimmingCharacters(in: .whitespaces)
@@ -255,7 +258,11 @@ struct Sidebar: View {
                 .buttonStyle(.plain)
                 .padding(.horizontal, 8)
             List(browser.tabs, selection: $browser.selection) { tab in
-                Text(tab.showsHome || tab.page.title.isEmpty ? "Nouvel onglet" : tab.page.title).lineLimit(1)
+                HStack {
+                    Text(tab.showsHome || tab.page.title.isEmpty ? "Nouvel onglet" : tab.page.title).lineLimit(1)
+                    Spacer()
+                    if tab.isLoading { ProgressView().controlSize(.mini) }
+                }
             }
             .listStyle(.sidebar)
             .scrollContentBackground(.hidden)
@@ -286,7 +293,10 @@ struct Content: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: 44)
             .background(WindowDragArea())
-            .overlay(alignment: .bottom) { Color(hex: 0xD4D4D3).frame(height: 1) }
+            .overlay(alignment: .bottom) {
+                Color(hex: 0xD4D4D3).frame(height: 1)
+                if let tab = browser.tab { LoadingBar(tab: tab) }
+            }
             Group {
                 // La page web reste affichée sous l'accueil : en revenir est instantané, sans flash blanc.
                 if let tab = browser.tab {
@@ -323,6 +333,21 @@ struct Home: View {
     }
 }
 
+/// Fine barre bleue sous le header qui avance pendant qu'une page charge, puis s'efface.
+struct LoadingBar: View {
+    let tab: Tab
+
+    var body: some View {
+        GeometryReader { proxy in
+            Color(hex: 0x257DE0).frame(width: proxy.size.width * tab.page.estimatedProgress)
+        }
+        .frame(height: 2)
+        .opacity(tab.isLoading ? 1 : 0)
+        .animation(.easeOut(duration: 0.15), value: tab.page.estimatedProgress)
+        .animation(.easeOut(duration: 0.3), value: tab.isLoading)
+    }
+}
+
 struct NavigationButtons: View {
     let tab: Tab?
 
@@ -332,7 +357,8 @@ struct NavigationButtons: View {
                 .disabled(tab?.canGoBack != true)
             HeaderButton(title: "Suivant", icon: "arrow.right") { tab?.forward() }
                 .disabled(tab?.canGoForward != true)
-            HeaderButton(title: "Recharger", icon: "arrow.clockwise") { tab?.reload() }
+            HeaderButton(title: tab?.isLoading == true ? "Arrêter" : "Recharger",
+                         icon: tab?.isLoading == true ? "xmark" : "arrow.clockwise") { tab?.reloadOrStop() }
                 .disabled(tab?.showsHome != false)
         }
     }
