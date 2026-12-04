@@ -147,7 +147,7 @@ struct HeaderButton: View {
             .buttonStyle(.plain)
             .font(.system(size: 16))
             .foregroundStyle(Color(hex: 0x191919))
-            .frame(width: 24, height: 24)
+            .frame(width: 28, height: 28)
             .background(BackgroundStyle().opacity(hovered ? 1 : 0), in: .rect(cornerRadius: 8))
             .contentShape(.rect)
             .onHover { hovered = $0 }
