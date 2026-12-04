@@ -336,15 +336,21 @@ struct Home: View {
 /// Fine barre bleue sous le header qui avance pendant qu'une page charge, puis s'efface.
 struct LoadingBar: View {
     let tab: Tab
+    @State private var progress = 0.0
 
     var body: some View {
         GeometryReader { proxy in
-            Color(hex: 0x257DE0).frame(width: proxy.size.width * tab.page.estimatedProgress)
+            Color(hex: 0x257DE0).frame(width: proxy.size.width * progress)
         }
         .frame(height: 2)
         .opacity(tab.isLoading ? 1 : 0)
-        .animation(.easeOut(duration: 0.15), value: tab.page.estimatedProgress)
         .animation(.easeOut(duration: 0.3), value: tab.isLoading)
+        // Chaque chargement repart de zéro, et la barre ne fait qu'avancer : WebKit, lui, garde
+        // le 100 % du chargement précédent et recule parfois en cours de route.
+        .onChange(of: tab.isLoading) { if tab.isLoading { progress = 0 } }
+        .onChange(of: tab.page.estimatedProgress) { _, new in
+            withAnimation(.easeOut(duration: 0.15)) { progress = max(progress, new) }
+        }
     }
 }
 
