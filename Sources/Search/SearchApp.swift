@@ -55,7 +55,12 @@ final class Tab: Identifiable {
 
     private var history: WebPage.BackForwardList { page.backForwardList }
     var canGoBack: Bool { !showsHome }
-    var canGoForward: Bool { showsHome ? page.url != nil : !history.forwardList.isEmpty }
+    // WebKit ne signale pas à SwiftUI quand l'historique change ; il signale la fin de chaque
+    // chargement, alors on la lit pour que les boutons se mettent à jour.
+    var canGoForward: Bool {
+        _ = page.isLoading
+        return page.url != nil && (showsHome || !history.forwardList.isEmpty)
+    }
 
     // Au début de l'historique, « Précédent » ramène à l'accueil, et « Suivant » en repart.
     func back() {
@@ -283,8 +288,9 @@ struct Content: View {
             .background(WindowDragArea())
             .overlay(alignment: .bottom) { Color(hex: 0xD4D4D3).frame(height: 1) }
             Group {
+                // La page web reste affichée sous l'accueil : en revenir est instantané, sans flash blanc.
                 if let tab = browser.tab {
-                    if tab.showsHome { Home(tab: tab) } else { WebView(tab.page) }
+                    WebView(tab.page).overlay { if tab.showsHome { Home(tab: tab) } }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -299,6 +305,7 @@ struct Content: View {
 /// La page d'accueil d'un onglet : un champ de recherche centré.
 struct Home: View {
     @Bindable var tab: Tab
+    @FocusState private var focused: Bool
 
     var body: some View {
         TextField("Rechercher sur Google ou saisir une adresse", text: $tab.query)
@@ -307,7 +314,12 @@ struct Home: View {
             .padding(14)
             .glassEffect(in: .capsule)
             .frame(maxWidth: 560)
+            .focused($focused)
+            .focusEffectDisabled()
+            .onAppear { focused = true } // On peut taper tout de suite.
             .onSubmit(tab.search)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.white)
     }
 }
 
