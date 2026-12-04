@@ -80,7 +80,7 @@ struct ContentView: View {
             .scrollContentBackground(.hidden)
         }
         .padding(.horizontal, 8)
-        .background { Color.clear.glassEffect(.regular, in: .rect).ignoresSafeArea() }
+        .background(Color(hex: 0xECECEB))
     }
 
     private var main: some View {
