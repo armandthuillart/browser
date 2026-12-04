@@ -3,8 +3,10 @@ import WebKit
 
 @main
 struct BrowserApp: App {
+    init() { NSApplication.shared.setActivationPolicy(.regular) }
+
     var body: some Scene {
-        WindowGroup { ContentView() }
+        WindowGroup { ContentView().onAppear { NSApp.activate() } }
     }
 }
 
