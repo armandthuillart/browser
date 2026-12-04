@@ -43,6 +43,7 @@ struct ContentView: View {
             Button("Barre latérale") { showsSidebar.toggle() }
                 .keyboardShortcut("s")
                 .hidden()
+            TrafficLights()
         }
         .toolbar {
             ToolbarItem(placement: .navigation) {
@@ -158,5 +159,26 @@ extension Color {
         self.init(red: Double(hex >> 16 & 0xFF) / 255,
                   green: Double(hex >> 8 & 0xFF) / 255,
                   blue: Double(hex & 0xFF) / 255)
+    }
+}
+
+/// Décale les feux tricolores à 16 pt du bord gauche (macOS les met à ~12 en header compact).
+struct TrafficLights: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { View() }
+    func updateNSView(_ view: NSView, context: Context) {}
+
+    final class View: NSView {
+        override func viewDidMoveToWindow() {
+            NotificationCenter.default.addObserver(self, selector: #selector(place),
+                                                   name: NSWindow.didResizeNotification, object: window)
+            place()
+        }
+
+        @objc func place() {
+            let buttons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton]
+                .compactMap { window?.standardWindowButton($0) }
+            guard let dx = buttons.first.map({ 16 - $0.frame.minX }), dx != 0 else { return }
+            buttons.forEach { $0.setFrameOrigin(NSPoint(x: $0.frame.minX + dx, y: $0.frame.minY)) }
+        }
     }
 }
