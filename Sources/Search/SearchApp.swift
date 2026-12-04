@@ -27,6 +27,7 @@ struct ContentView: View {
     @State private var address = ""
     @State private var showsSidebar = true
     @State private var handleHovered = false
+    @State private var resizing = false
     @AppStorage("sidebarWidth") private var sidebarWidth = 288.0
 
     private var page: WebPage? { tabs.first { $0.id == selection }?.page }
@@ -39,7 +40,7 @@ struct ContentView: View {
                     sidebar
                 }
                 .frame(width: sidebarWidth)
-                .background(Color(hex: 0xECECEB))
+                .background(SidebarMaterial())
             }
             VStack(spacing: 0) {
                 HStack(spacing: 0) {
@@ -57,7 +58,9 @@ struct ContentView: View {
             }
         }
         .overlay(alignment: .leading) {
-            if showsSidebar { handle.offset(x: sidebarWidth - 5) }
+            if showsSidebar || resizing {
+                handle.offset(x: showsSidebar ? sidebarWidth - 5 : -5)
+            }
         }
         .background {
             Button("Barre latérale") { showsSidebar.toggle() }
@@ -120,19 +123,19 @@ struct ContentView: View {
 
     private var handle: some View {
         Rectangle()
-            .fill(Color(hex: handleHovered ? 0x257DE0 : 0xD4D4D3))
+            .fill(showsSidebar ? Color(hex: handleHovered ? 0x257DE0 : 0xD4D4D3) : .clear)
             .frame(width: 1)
             .padding(.horizontal, 4)
             .contentShape(.rect)
             .onHover { handleHovered = $0 }
             .pointerStyle(.columnResize(directions: .all))
-            .gesture(DragGesture(coordinateSpace: .global).onChanged {
-                if $0.location.x < 252 {
-                    showsSidebar = false
-                } else {
-                    sidebarWidth = min($0.location.x, 408)
+            .gesture(DragGesture(coordinateSpace: .global)
+                .onChanged {
+                    resizing = true
+                    showsSidebar = $0.location.x >= 252
+                    if showsSidebar { sidebarWidth = min($0.location.x, 408) }
                 }
-            })
+                .onEnded { _ in resizing = false })
             .ignoresSafeArea()
     }
 
@@ -178,6 +181,17 @@ extension Color {
                   green: Double(hex >> 8 & 0xFF) / 255,
                   blue: Double(hex & 0xFF) / 255)
     }
+}
+
+/// Le matériau de barre latérale de macOS : teinté par le fond d'écran, comme dans Finder.
+struct SidebarMaterial: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .sidebar
+        view.blendingMode = .behindWindow
+        return view
+    }
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
 }
 
 /// Zone vide du header qui déplace la fenêtre quand on la glisse.
