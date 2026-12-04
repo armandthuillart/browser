@@ -40,7 +40,7 @@ struct ContentView: View {
             if showsSidebar { handle.offset(x: sidebarWidth - 5) }
         }
         .background {
-            Button("Barre latérale") { withAnimation { showsSidebar.toggle() } }
+            Button("Barre latérale") { showsSidebar.toggle() }
                 .keyboardShortcut("s")
                 .hidden()
         }
@@ -108,7 +108,7 @@ struct ContentView: View {
             .pointerStyle(.columnResize(directions: .all))
             .gesture(DragGesture(coordinateSpace: .global).onChanged {
                 if $0.location.x < 252 {
-                    withAnimation { showsSidebar = false }
+                    showsSidebar = false
                 } else {
                     sidebarWidth = min($0.location.x, 408)
                 }
