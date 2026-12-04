@@ -26,29 +26,16 @@ struct SearchApp: App {
 
 // MARK: - Modèle
 
-@MainActor
-struct Tab: Identifiable {
-    let id = UUID()
-    let page = {
-        // On se présente comme Safari, sinon Google et d'autres servent leur version basique.
-        let safari = Bundle(path: "/Applications/Safari.app")?.infoDictionary?["CFBundleShortVersionString"] ?? "27.0"
-        var configuration = WebPage.Configuration()
-        configuration.applicationNameForUserAgent = "Version/\(safari) Safari/605.1.15"
-        return WebPage(configuration: configuration)
-    }()
-}
-
 @MainActor @Observable
 final class Browser {
-    var tabs = [Tab]()
+    var tabs = [Tab()]
     var selection: Tab.ID?
-    var address = ""
     var sidebarCollapsed = false
     @ObservationIgnored weak var sidebar: NSSplitViewItem?
 
-    var page: WebPage? { tabs.first { $0.id == selection }?.page }
+    var tab: Tab? { tabs.first { $0.id == selection } }
 
-    init() { newTab() }
+    init() { selection = tabs.first?.id }
 
     func newTab() {
         let tab = Tab()
@@ -57,19 +44,72 @@ final class Browser {
     }
 
     func toggleSidebar() { sidebar?.isCollapsed.toggle() }
-    func back() { if let item = page?.backForwardList.backList.last { page?.load(item) } }
-    func forward() { if let item = page?.backForwardList.forwardList.first { page?.load(item) } }
-    func reload() { _ = page?.reload() }
+}
 
-    func go() {
-        let text = address.trimmingCharacters(in: .whitespaces)
+/// Un onglet : une page web, précédée de la page d'accueil (le champ de recherche) dans l'historique.
+@MainActor @Observable
+final class Tab: Identifiable {
+    let page = WebPage(configuration: .search)
+    var query = ""
+    var showsHome = true
+
+    private var history: WebPage.BackForwardList { page.backForwardList }
+    var canGoBack: Bool { !showsHome }
+    var canGoForward: Bool { showsHome ? page.url != nil : !history.forwardList.isEmpty }
+
+    // Au début de l'historique, « Précédent » ramène à l'accueil, et « Suivant » en repart.
+    func back() {
+        if let item = history.backList.last { page.load(item) } else { showsHome = true }
+    }
+
+    func forward() {
+        if showsHome { showsHome = false } else if let item = history.forwardList.first { page.load(item) }
+    }
+
+    func reload() { _ = page.reload() }
+
+    func search() {
+        let text = query.trimmingCharacters(in: .whitespaces)
         let isAddress = text.contains(".") && !text.contains(" ")
-        let query = text.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        let encoded = text.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
         let url = isAddress
             ? URL(string: text.hasPrefix("http") ? text : "https://" + text)
-            : URL(string: "https://www.google.com/search?q=" + query)
-        if let url { page?.load(URLRequest(url: url)) }
+            : URL(string: "https://www.google.com/search?q=" + encoded)
+        guard let url else { return }
+        page.load(URLRequest(url: url))
+        showsHome = false
     }
+}
+
+extension WebPage.Configuration {
+    /// Les réglages communs à tous les onglets, préparés une seule fois.
+    @MainActor static let search = {
+        var configuration = WebPage.Configuration()
+        // On se présente comme Safari, sinon Google et d'autres servent leur version basique.
+        let safari = Bundle(path: "/Applications/Safari.app")?.infoDictionary?["CFBundleShortVersionString"] ?? "27.0"
+        configuration.applicationNameForUserAgent = "Version/\(safari) Safari/605.1.15"
+        configuration.userContentController.addUserScript(
+            WKUserScript(source: prefetchOnHover, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .defaultClient))
+        return configuration
+    }()
+
+    /// Au survol d'un lien, on ouvre la connexion d'avance (preconnect) et on demande à WebKit de
+    /// précharger la page (speculation rules, actif par défaut à partir de Safari 27.3).
+    private static let prefetchOnHover = """
+        const warmed = new Set()
+        addEventListener('pointerover', event => {
+          const link = event.target.closest?.('a[href^="http"]')
+          if (!link || warmed.has(link.href)) return
+          warmed.add(link.href)
+          const preconnect = Object.assign(document.createElement('link'), {
+            rel: 'preconnect', href: new URL(link.href).origin
+          })
+          const prefetch = Object.assign(document.createElement('script'), {
+            type: 'speculationrules', textContent: JSON.stringify({ prefetch: [{ urls: [link.href] }] })
+          })
+          document.head.append(preconnect, prefetch)
+        }, { passive: true })
+        """
 }
 
 // MARK: - Fenêtre
@@ -82,7 +122,6 @@ struct BrowserWindow: View {
             .ignoresSafeArea()
             .background(TrafficLights())
             .focusedSceneValue(browser)
-            .onChange(of: browser.page?.url) { browser.address = browser.page?.url?.absoluteString ?? "" }
     }
 }
 
@@ -203,7 +242,7 @@ struct Sidebar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            NavigationButtons(browser: browser)
+            NavigationButtons(tab: browser.tab)
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .frame(height: 44)
                 .background(WindowDragArea())
@@ -211,7 +250,7 @@ struct Sidebar: View {
                 .buttonStyle(.plain)
                 .padding(.horizontal, 8)
             List(browser.tabs, selection: $browser.selection) { tab in
-                Text(tab.page.title.isEmpty ? "Nouvel onglet" : tab.page.title).lineLimit(1)
+                Text(tab.showsHome || tab.page.title.isEmpty ? "Nouvel onglet" : tab.page.title).lineLimit(1)
             }
             .listStyle(.sidebar)
             .scrollContentBackground(.hidden)
@@ -235,7 +274,7 @@ struct Content: View {
             HStack(spacing: 0) {
                 if browser.sidebarCollapsed {
                     HeaderButton(title: "Barre latérale", icon: "sidebar.left", action: browser.toggleSidebar)
-                    NavigationButtons(browser: browser)
+                    NavigationButtons(tab: browser.tab)
                 }
             }
             .padding(.leading, 88)
@@ -243,16 +282,9 @@ struct Content: View {
             .frame(height: 44)
             .background(WindowDragArea())
             .overlay(alignment: .bottom) { Color(hex: 0xD4D4D3).frame(height: 1) }
-            ZStack {
-                if let page = browser.page { WebView(page) }
-                if browser.page?.url == nil {
-                    TextField("Rechercher sur Google ou saisir une adresse", text: $browser.address)
-                        .textFieldStyle(.plain)
-                        .font(.title3)
-                        .padding(14)
-                        .glassEffect(in: .capsule)
-                        .frame(maxWidth: 560)
-                        .onSubmit(browser.go)
+            Group {
+                if let tab = browser.tab {
+                    if tab.showsHome { Home(tab: tab) } else { WebView(tab.page) }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -264,14 +296,32 @@ struct Content: View {
     }
 }
 
+/// La page d'accueil d'un onglet : un champ de recherche centré.
+struct Home: View {
+    @Bindable var tab: Tab
+
+    var body: some View {
+        TextField("Rechercher sur Google ou saisir une adresse", text: $tab.query)
+            .textFieldStyle(.plain)
+            .font(.title3)
+            .padding(14)
+            .glassEffect(in: .capsule)
+            .frame(maxWidth: 560)
+            .onSubmit(tab.search)
+    }
+}
+
 struct NavigationButtons: View {
-    let browser: Browser
+    let tab: Tab?
 
     var body: some View {
         HStack(spacing: 0) {
-            HeaderButton(title: "Précédent", icon: "arrow.left", action: browser.back)
-            HeaderButton(title: "Suivant", icon: "arrow.right", action: browser.forward)
-            HeaderButton(title: "Recharger", icon: "arrow.clockwise", action: browser.reload)
+            HeaderButton(title: "Précédent", icon: "arrow.left") { tab?.back() }
+                .disabled(tab?.canGoBack != true)
+            HeaderButton(title: "Suivant", icon: "arrow.right") { tab?.forward() }
+                .disabled(tab?.canGoForward != true)
+            HeaderButton(title: "Recharger", icon: "arrow.clockwise") { tab?.reload() }
+                .disabled(tab?.showsHome != false)
         }
     }
 }
@@ -280,6 +330,7 @@ struct HeaderButton: View {
     let title: String
     let icon: String
     let action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
     @State private var hovered = false
 
     var body: some View {
@@ -288,7 +339,7 @@ struct HeaderButton: View {
             .buttonStyle(.plain)
             .font(.system(size: 16))
             .frame(width: 28, height: 28)
-            .background(BackgroundStyle().opacity(hovered ? 1 : 0), in: .rect(cornerRadius: 8))
+            .background(BackgroundStyle().opacity(hovered && isEnabled ? 1 : 0), in: .rect(cornerRadius: 8))
             .contentShape(.rect)
             .onHover { hovered = $0 }
     }
