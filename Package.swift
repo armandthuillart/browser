@@ -2,7 +2,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "browser",
+    name: "Search",
     platforms: [.macOS(.v26)],
-    targets: [.executableTarget(name: "browser")]
+    targets: [.executableTarget(name: "Search")]
 )

@@ -2,13 +2,14 @@ import SwiftUI
 import WebKit
 
 @main
-struct BrowserApp: App {
+struct SearchApp: App {
     init() { NSApplication.shared.setActivationPolicy(.regular) }
 
     var body: some Scene {
         WindowGroup { ContentView().onAppear { NSApp.activate() } }
             .defaultWindowPlacement { _, context in
-                WindowPlacement(size: context.defaultDisplay.visibleRect.size)
+                let screen = context.defaultDisplay.visibleRect.insetBy(dx: 16, dy: 16)
+                return WindowPlacement(x: screen.minX, y: screen.minY, width: screen.width, height: screen.height)
             }
     }
 }
@@ -42,6 +43,7 @@ struct ContentView: View {
                 Button("Barre latérale", systemImage: "sidebar.left") {
                     withAnimation { showsSidebar.toggle() }
                 }
+                .keyboardShortcut("s")
             }
             .sharedBackgroundVisibility(.hidden)
             ToolbarItemGroup(placement: .navigation) {
@@ -103,7 +105,11 @@ struct ContentView: View {
             .onHover { handleHovered = $0 }
             .pointerStyle(.columnResize(directions: .all))
             .gesture(DragGesture(coordinateSpace: .global).onChanged {
-                sidebarWidth = min(max($0.location.x, 200), 480)
+                if $0.location.x < 252 {
+                    withAnimation { showsSidebar = false }
+                } else {
+                    sidebarWidth = min($0.location.x, 408)
+                }
             })
             .ignoresSafeArea()
     }
