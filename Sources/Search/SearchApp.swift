@@ -69,9 +69,9 @@ struct ContentView: View {
             }
         }
         .overlay(alignment: .leading) {
-            if showsSidebar || resizing {
-                handle.offset(x: showsSidebar ? sidebarWidth - 5 : -5)
-            }
+            handle
+                .offset(x: showsSidebar ? sidebarWidth - 5 : -5)
+                .allowsHitTesting(showsSidebar || resizing)
         }
         .background {
             Button("Barre latérale") { showsSidebar.toggle() }
@@ -140,7 +140,11 @@ struct ContentView: View {
             .animation(.easeOut(duration: 0.15), value: handleHovered)
             .onHover { handleHovered = $0 }
             .pointerStyle(.columnResize(directions: .all))
-            .onTapGesture { showsSidebar = false; handleHovered = false }
+            .onTapGesture {
+                showsSidebar = false
+                handleHovered = false
+                NSCursor.arrow.set()
+            }
             .gesture(DragGesture(coordinateSpace: .global)
                 .onChanged {
                     resizing = true
