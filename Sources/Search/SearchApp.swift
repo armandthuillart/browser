@@ -40,7 +40,12 @@ struct ContentView: View {
                     sidebar
                 }
                 .frame(width: sidebarWidth)
-                .background(SidebarMaterial())
+                .background {
+                    SidebarMaterial()
+                    LinearGradient(stops: [.init(color: Color(hex: 0xECECEB).opacity(0), location: 0),
+                                           .init(color: Color(hex: 0xECECEB), location: 0.5)],
+                                   startPoint: .top, endPoint: .bottom)
+                }
             }
             VStack(spacing: 0) {
                 HStack(spacing: 0) {
@@ -103,7 +108,6 @@ struct ContentView: View {
             .scrollContentBackground(.hidden)
         }
         .padding(.horizontal, 8)
-        .background(Color(hex: 0xECECEB))
     }
 
     private var main: some View {
