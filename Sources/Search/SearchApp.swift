@@ -56,6 +56,7 @@ struct ContentView: View {
                     HeaderButton(title: "Recharger", icon: "arrow.clockwise") { _ = page?.reload() }
                 }
                 .frame(width: showsSidebar ? sidebarWidth - 93 : nil, alignment: .trailing)
+                .backgroundStyle(Color(hex: showsSidebar ? 0xD4D4D3 : 0xE5E5E5))
             }
             .sharedBackgroundVisibility(.hidden)
         }
@@ -145,8 +146,8 @@ struct HeaderButton: View {
             .buttonStyle(.plain)
             .font(.system(size: 16))
             .foregroundStyle(Color(hex: 0x191919))
-            .frame(width: 28, height: 28)
-            .background(hovered ? Color(hex: 0xD4D4D3) : .clear, in: .rect(cornerRadius: 8))
+            .frame(width: 28, height: 24)
+            .background(BackgroundStyle().opacity(hovered ? 1 : 0), in: .rect(cornerRadius: 8))
             .contentShape(.rect)
             .onHover { hovered = $0 }
     }
