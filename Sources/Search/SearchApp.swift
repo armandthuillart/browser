@@ -134,11 +134,13 @@ struct ContentView: View {
     private var handle: some View {
         Rectangle()
             .fill(showsSidebar ? Color(hex: handleHovered ? 0x257DE0 : 0xD4D4D3) : .clear)
-            .frame(width: 1)
-            .padding(.horizontal, 4)
+            .frame(width: handleHovered ? 2 : 1)
+            .frame(width: 9)
             .contentShape(.rect)
+            .animation(.easeOut(duration: 0.15), value: handleHovered)
             .onHover { handleHovered = $0 }
             .pointerStyle(.columnResize(directions: .all))
+            .onTapGesture { showsSidebar = false; handleHovered = false }
             .gesture(DragGesture(coordinateSpace: .global)
                 .onChanged {
                     resizing = true
