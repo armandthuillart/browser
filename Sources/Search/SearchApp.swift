@@ -18,7 +18,13 @@ struct SearchApp: App {
 @MainActor
 struct Tab: Identifiable {
     let id = UUID()
-    let page = WebPage()
+    let page = {
+        // On se présente comme Safari, sinon Google et d'autres servent leur version basique.
+        let safari = Bundle(path: "/Applications/Safari.app")?.infoDictionary?["CFBundleShortVersionString"] ?? "27.0"
+        var configuration = WebPage.Configuration()
+        configuration.applicationNameForUserAgent = "Version/\(safari) Safari/605.1.15"
+        return WebPage(configuration: configuration)
+    }()
 }
 
 struct ContentView: View {
