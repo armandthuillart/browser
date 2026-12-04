@@ -7,6 +7,7 @@ struct SearchApp: App {
 
     var body: some Scene {
         WindowGroup { ContentView().onAppear { NSApp.activate() } }
+            .windowToolbarStyle(.unifiedCompact)
             .defaultWindowPlacement { _, context in
                 let screen = context.defaultDisplay.visibleRect.insetBy(dx: 16, dy: 16)
                 return WindowPlacement(x: screen.minX, y: screen.minY, width: screen.width, height: screen.height)
@@ -38,25 +39,27 @@ struct ContentView: View {
         .overlay(alignment: .leading) {
             if showsSidebar { handle.offset(x: sidebarWidth - 5) }
         }
+        .background {
+            Button("Barre latérale") { withAnimation { showsSidebar.toggle() } }
+                .keyboardShortcut("s")
+                .hidden()
+        }
         .toolbar {
             ToolbarItem(placement: .navigation) {
-                Button("Barre latérale", systemImage: "sidebar.left") {
-                    withAnimation { showsSidebar.toggle() }
+                HStack(spacing: 0) {
+                    HeaderButton(title: "Précédent", icon: "arrow.left") {
+                        if let item = page?.backForwardList.backList.last { page?.load(item) }
+                    }
+                    HeaderButton(title: "Suivant", icon: "arrow.right") {
+                        if let item = page?.backForwardList.forwardList.first { page?.load(item) }
+                    }
+                    HeaderButton(title: "Recharger", icon: "arrow.clockwise") { _ = page?.reload() }
                 }
-                .keyboardShortcut("s")
+                .frame(width: showsSidebar ? sidebarWidth - 93 : nil, alignment: .trailing)
             }
             .sharedBackgroundVisibility(.hidden)
-            ToolbarItemGroup(placement: .navigation) {
-                Button("Précédent", systemImage: "chevron.backward") {
-                    if let item = page?.backForwardList.backList.last { page?.load(item) }
-                }
-                .disabled(page?.backForwardList.backList.isEmpty ?? true)
-                Button("Suivant", systemImage: "chevron.forward") {
-                    if let item = page?.backForwardList.forwardList.first { page?.load(item) }
-                }
-                .disabled(page?.backForwardList.forwardList.isEmpty ?? true)
-            }
         }
+        .foregroundStyle(Color(hex: 0x191919))
         .toolbar(removing: .title)
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .onChange(of: page?.url) { address = page?.url?.absoluteString ?? "" }
@@ -97,8 +100,7 @@ struct ContentView: View {
 
     private var handle: some View {
         Rectangle()
-            .fill(handleHovered ? Color(red: 37 / 255, green: 125 / 255, blue: 224 / 255)
-                                : Color(red: 212 / 255, green: 212 / 255, blue: 211 / 255))
+            .fill(Color(hex: handleHovered ? 0x257DE0 : 0xD4D4D3))
             .frame(width: 1)
             .padding(.horizontal, 4)
             .contentShape(.rect)
@@ -128,5 +130,32 @@ struct ContentView: View {
             ? URL(string: text.hasPrefix("http") ? text : "https://" + text)
             : URL(string: "https://www.google.com/search?q=" + query)
         if let url { page?.load(URLRequest(url: url)) }
+    }
+}
+
+struct HeaderButton: View {
+    let title: String
+    let icon: String
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(title, systemImage: icon, action: action)
+            .labelStyle(.iconOnly)
+            .buttonStyle(.plain)
+            .font(.system(size: 16))
+            .foregroundStyle(Color(hex: 0x191919))
+            .frame(width: 28, height: 28)
+            .background(hovered ? Color(hex: 0xE5E5E5) : .clear, in: .rect(cornerRadius: 8))
+            .contentShape(.rect)
+            .onHover { hovered = $0 }
+    }
+}
+
+extension Color {
+    init(hex: UInt32) {
+        self.init(red: Double(hex >> 16 & 0xFF) / 255,
+                  green: Double(hex >> 8 & 0xFF) / 255,
+                  blue: Double(hex & 0xFF) / 255)
     }
 }
