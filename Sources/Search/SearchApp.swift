@@ -386,7 +386,7 @@ struct HeaderButton: View {
         Button(action: action) {
             Label(title, systemImage: icon)
                 .labelStyle(.iconOnly)
-                .font(.system(size: 14))
+                .font(.system(size: 12))
                 .frame(width: 28, height: 28)
                 .contentShape(.rect)
         }
