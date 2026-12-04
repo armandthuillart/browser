@@ -7,7 +7,7 @@ struct SearchApp: App {
 
     var body: some Scene {
         WindowGroup { ContentView().onAppear { NSApp.activate() } }
-            .windowToolbarStyle(.unifiedCompact)
+            .windowStyle(.hiddenTitleBar)
             .defaultWindowPlacement { _, context in
                 let screen = context.defaultDisplay.visibleRect.insetBy(dx: 16, dy: 16)
                 return WindowPlacement(x: screen.minX, y: screen.minY, width: screen.width, height: screen.height)
@@ -33,8 +33,28 @@ struct ContentView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            if showsSidebar { sidebar.frame(width: sidebarWidth) }
-            main.frame(maxWidth: .infinity, maxHeight: .infinity)
+            if showsSidebar {
+                VStack(spacing: 0) {
+                    header.frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 8)
+                    sidebar
+                }
+                .frame(width: sidebarWidth)
+                .background(Color(hex: 0xECECEB))
+            }
+            VStack(spacing: 0) {
+                HStack(spacing: 0) {
+                    if !showsSidebar {
+                        HeaderButton(title: "Barre latérale", icon: "sidebar.left") { showsSidebar.toggle() }
+                        header
+                    }
+                }
+                .padding(.leading, 88)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: 44)
+                .background(WindowDragArea())
+                .overlay(alignment: .bottom) { Color(hex: 0xD4D4D3).frame(height: 1) }
+                main
+            }
         }
         .overlay(alignment: .leading) {
             if showsSidebar { handle.offset(x: sidebarWidth - 5) }
@@ -45,27 +65,25 @@ struct ContentView: View {
                 .hidden()
             TrafficLights()
         }
-        .toolbar {
-            ToolbarItem(placement: .navigation) {
-                HStack(spacing: 0) {
-                    HeaderButton(title: "Précédent", icon: "arrow.left") {
-                        if let item = page?.backForwardList.backList.last { page?.load(item) }
-                    }
-                    HeaderButton(title: "Suivant", icon: "arrow.right") {
-                        if let item = page?.backForwardList.forwardList.first { page?.load(item) }
-                    }
-                    HeaderButton(title: "Recharger", icon: "arrow.clockwise") { _ = page?.reload() }
-                }
-                .frame(width: showsSidebar ? sidebarWidth - 93 : nil, alignment: .trailing)
-                .backgroundStyle(Color(hex: showsSidebar ? 0xD4D4D3 : 0xE5E5E5))
-            }
-            .sharedBackgroundVisibility(.hidden)
-        }
+        .backgroundStyle(Color(hex: showsSidebar ? 0xD4D4D3 : 0xE5E5E5))
         .foregroundStyle(Color(hex: 0x191919))
-        .toolbar(removing: .title)
-        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        .ignoresSafeArea()
         .onChange(of: page?.url) { address = page?.url?.absoluteString ?? "" }
         .onAppear(perform: newTab)
+    }
+
+    private var header: some View {
+        HStack(spacing: 0) {
+            HeaderButton(title: "Précédent", icon: "arrow.left") {
+                if let item = page?.backForwardList.backList.last { page?.load(item) }
+            }
+            HeaderButton(title: "Suivant", icon: "arrow.right") {
+                if let item = page?.backForwardList.forwardList.first { page?.load(item) }
+            }
+            HeaderButton(title: "Recharger", icon: "arrow.clockwise") { _ = page?.reload() }
+        }
+        .frame(height: 44)
+        .background(WindowDragArea())
     }
 
     private var sidebar: some View {
@@ -162,7 +180,13 @@ extension Color {
     }
 }
 
-/// Décale les feux tricolores à 16 pt du bord gauche (macOS les met à ~12 en header compact).
+/// Zone vide du header qui déplace la fenêtre quand on la glisse.
+struct WindowDragArea: View {
+    var body: some View { Color.clear.contentShape(.rect).gesture(WindowDragGesture()) }
+}
+
+/// Place les feux tricolores à 16 pt du bord gauche, centrés dans le header de 44 pt.
+/// macOS ne propose pas d'API pour ça : on déplace ses boutons nous-mêmes.
 struct TrafficLights: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView { View() }
     func updateNSView(_ view: NSView, context: Context) {}
@@ -171,14 +195,19 @@ struct TrafficLights: NSViewRepresentable {
         override func viewDidMoveToWindow() {
             NotificationCenter.default.addObserver(self, selector: #selector(place),
                                                    name: NSWindow.didResizeNotification, object: window)
-            place()
+            DispatchQueue.main.async { self.place() }
         }
 
         @objc func place() {
-            let buttons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton]
-                .compactMap { window?.standardWindowButton($0) }
-            guard let dx = buttons.first.map({ 16 - $0.frame.minX }), dx != 0 else { return }
-            buttons.forEach { $0.setFrameOrigin(NSPoint(x: $0.frame.minX + dx, y: $0.frame.minY)) }
+            guard let window, let close = window.standardWindowButton(.closeButton),
+                  let titlebar = close.superview, let container = titlebar.superview else { return }
+            container.frame = NSRect(x: 0, y: window.frame.height - 44, width: container.frame.width, height: 44)
+            titlebar.frame = container.bounds
+            let dx = 16 - close.frame.minX
+            for type in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+                guard let button = window.standardWindowButton(type) else { continue }
+                button.setFrameOrigin(NSPoint(x: button.frame.minX + dx, y: (44 - button.frame.height) / 2))
+            }
         }
     }
 }
