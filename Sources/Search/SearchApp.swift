@@ -381,14 +381,18 @@ struct HeaderButton: View {
     @State private var hovered = false
 
     var body: some View {
-        Button(title, systemImage: icon, action: action)
-            .labelStyle(.iconOnly)
-            .buttonStyle(.plain)
-            .font(.system(size: 16))
-            .frame(width: 28, height: 28)
-            .background(BackgroundStyle().opacity(hovered && isEnabled ? 1 : 0), in: .rect(cornerRadius: 8))
-            .contentShape(.rect)
-            .onHover { hovered = $0 }
+        // Le cadre et la forme cliquable sont dans le label : tout le carré de 28 pt réagit au clic,
+        // pas seulement le dessin de l'icône.
+        Button(action: action) {
+            Label(title, systemImage: icon)
+                .labelStyle(.iconOnly)
+                .font(.system(size: 16))
+                .frame(width: 28, height: 28)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .background(BackgroundStyle().opacity(hovered && isEnabled ? 1 : 0), in: .rect(cornerRadius: 8))
+        .onHover { hovered = $0 }
     }
 }
 
