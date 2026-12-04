@@ -344,12 +344,15 @@ struct LoadingBar: View {
         }
         .frame(height: 2)
         .opacity(tab.isLoading ? 1 : 0)
-        .animation(.easeOut(duration: 0.3), value: tab.isLoading)
-        // Chaque chargement repart de zéro, et la barre ne fait qu'avancer : WebKit, lui, garde
-        // le 100 % du chargement précédent et recule parfois en cours de route.
-        .onChange(of: tab.isLoading) { if tab.isLoading { progress = 0 } }
+        .animation(.easeOut(duration: 0.25), value: tab.isLoading)
+        // Chaque chargement repart de zéro et la barre ne fait qu'avancer. WebKit annonce souvent
+        // presque 100 % bien avant la fin : on plafonne à 90 % tant que la page n'est pas prête,
+        // puis la barre se termine et s'efface d'un seul geste.
+        .onChange(of: tab.isLoading) {
+            if tab.isLoading { progress = 0 } else { withAnimation(.easeOut(duration: 0.25)) { progress = 1 } }
+        }
         .onChange(of: tab.page.estimatedProgress) { _, new in
-            withAnimation(.easeOut(duration: 0.15)) { progress = max(progress, new) }
+            withAnimation(.easeOut(duration: 0.15)) { progress = max(progress, min(new, 0.9)) }
         }
     }
 }
